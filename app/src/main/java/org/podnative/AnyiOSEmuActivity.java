@@ -131,6 +131,8 @@ public final class AnyiOSEmuActivity extends org.anyiose.android.MainActivity {
         ArrayList<String> arguments = new ArrayList<>();
         arguments.add("--anyiose-data-dir=" + userDataPath);
         arguments.add(sourcePath);
+        // Use the rotation-compensated presentation path by default.
+        arguments.add("--rotation-fix");
         // Let Android route real requests as connectivity changes, rather than freezing
         // the engine's network switch to the state observed at launch.
         arguments.add("--allow-network-access");
@@ -148,6 +150,8 @@ public final class AnyiOSEmuActivity extends org.anyiose.android.MainActivity {
         arguments.add(maxClocksEnabled ? "--affinity=big" : "--affinity=off");
         if (performanceHudEnabled || dynamicMinimum < 100)
             arguments.add("--print-fps");
+        else
+            arguments.add("--no-print-fps");
         arguments.add(nativeGlesEnabled ? "--gles-native" : "--no-gles-native");
         arguments.add(forceCompositionEnabled ? "--force-composition" : "--no-force-composition");
         if (verboseGlesEnabled)
