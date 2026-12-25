@@ -1,3 +1,36 @@
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 4f0a8ce4c8561a76962effe799450714472af8b2..77c13ca4c09403b364fe83c943a3398262c3ea18 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -320,6 +320,7 @@ Other options:
+     --print-fps
+     --no-print-fps
+         Logs the current framerate (FPS) to the console once per second.
++        Disabled by default; use --print-fps only when performance logging is needed.
+ 
+     --fps-limit=...
+         Modify or disable the framerate (FPS) limit.
+@@ -437,7 +438,7 @@ Other options:
+     --no-network-access
+         Allow apps running in touchHLE to access the Internet and the local network,
+         including HTTP/HTTPS URL-loading APIs (NSURLConnection, NSURLSession, and NSData).
+-        Disabled by default.
++        Enabled by default; use --no-network-access to disable it for an app.
+ 
+     --ignore-gl-errors
+         Ignore host OpenGL errors as queried by glGetError function.
+@@ -529,9 +530,8 @@ Other options:
+         Use UIKit's actual autorotation state to decide whether EAGL needs an
+         extra 180-degree presentation compensation. This fixes iPad games that
+         should only get the compensation when UIKit really rotated their root
+-        view. Without this flag, HyperHLE keeps the legacy iPad/non-portrait
+-        heuristic. Disabled globally; the bundled default-options file enables
+-        this together with --fix-movie-player for GTA III.
++        view. Enabled globally by default; use --no-rotation-fix to retain the
++        legacy iPad/non-portrait heuristic for a specific app.
+ 
+     --no-rotation-fix
+         Explicitly use the legacy iPad/non-portrait rotation heuristic, even if
 diff --git a/android/app/src/main/java/org/libsdl/app/HIDDeviceBLESteamController.java b/android/app/src/main/java/org/libsdl/app/HIDDeviceBLESteamController.java
 index 65c5a42370f28be3290ea3153f6261120ccfce7e..fbe18495ef4c6105d7159feba120fc027aa8e117 100644
 --- a/android/app/src/main/java/org/libsdl/app/HIDDeviceBLESteamController.java
@@ -1828,7 +1861,7 @@ index 0d50bc9c2dbabcb3c605800919ca8140dd84f8e0..c033e7b2d63dc725718e16b11faa64f6
              };
              Ok(dependencies.map(|dependencies| (path.to_owned(), dependencies)))
 diff --git a/src/environment/app_picker.rs b/src/environment/app_picker.rs
-index 52b6a64f0c561b7f2309fc84b9165eaecc4c0d4b..007cca811ee053a421aa6a2cc4c3a7b17e9e9cf8 100644
+index 52b6a64f0c561b7f2309fc84b9165eaecc4c0d4b..c1d504d4e50d7c45262a786353b0493fe661dbe1 100644
 --- a/src/environment/app_picker.rs
 +++ b/src/environment/app_picker.rs
 @@ -76,7 +76,7 @@ struct AppInfo {
@@ -1849,7 +1882,110 @@ index 52b6a64f0c561b7f2309fc84b9165eaecc4c0d4b..007cca811ee053a421aa6a2cc4c3a7b1
      } else {
          enumerate_apps(&apps_dir).map_err(|err| {
              format!(
-@@ -2578,7 +2578,7 @@ fn make_status_bar(
+@@ -384,6 +384,7 @@ struct AppPickerDelegateHostObject {
+     orientation_portrait_upside_down: bool,
+     analog_stick_tilt_controls: Option<bool>,
+     network: Option<bool>,
++    show_lock_screen: Option<bool>,
+     show_fps: Option<bool>,
+     cheat_engine: Option<bool>,
+     trace_gl_errors: Option<bool>,
+@@ -417,6 +418,7 @@ struct PickerSettings {
+     orientation: Option<DeviceOrientation>,
+     fullscreen: bool,
+     preserve_aspect_ratio: bool,
++    show_lock_screen: bool,
+     gles_native: bool,
+     force_composition: bool,
+     show_fps: bool,
+@@ -436,6 +438,8 @@ impl PickerSettings {
+             orientation: None,
+             fullscreen: options.fullscreen,
+             preserve_aspect_ratio: options.preserve_aspect_ratio,
++            // The lock screen and its slide-to-unlock animation are opt-in.
++            show_lock_screen: false,
+             gles_native,
+             force_composition: options.force_composition,
+             show_fps: options.print_fps,
+@@ -473,6 +477,7 @@ impl PickerSettings {
+                 }
+                 "fullscreen" => set_bool(value, &mut settings.fullscreen),
+                 "preserve_aspect_ratio" => set_bool(value, &mut settings.preserve_aspect_ratio),
++                "show_lock_screen" => set_bool(value, &mut settings.show_lock_screen),
+                 "gles_native" => set_bool(value, &mut settings.gles_native),
+                 "force_composition" => set_bool(value, &mut settings.force_composition),
+                 "show_fps" => set_bool(value, &mut settings.show_fps),
+@@ -505,6 +510,7 @@ impl PickerSettings {
+              orientation={orientation}\n\
+              fullscreen={}\n\
+              preserve_aspect_ratio={}\n\
++             show_lock_screen={}\n\
+              gles_native={}\n\
+              force_composition={}\n\
+              show_fps={}\n\
+@@ -518,6 +524,7 @@ impl PickerSettings {
+                 .map_or_else(|| "default".to_string(), |n| n.to_string()),
+             self.fullscreen,
+             self.preserve_aspect_ratio,
++            self.show_lock_screen,
+             self.gles_native,
+             self.force_composition,
+             self.show_fps,
+@@ -704,6 +711,10 @@ const CLASSES: ClassExports = objc_classes! {
+     let switch_state: bool = msg![env; switch isOn];
+     env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).preserve_aspect_ratio = Some(switch_state);
+ }
++- (())showLockScreen:(id)switch { // UISwitch*
++    let switch_state: bool = msg![env; switch isOn];
++    env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).show_lock_screen = Some(switch_state);
++}
+ - (())forceComposition:(id)switch { // UISwitch*
+     let switch_state: bool = msg![env; switch isOn];
+     env.objc.borrow_mut::<AppPickerDelegateHostObject>(this).force_composition = Some(switch_state);
+@@ -1066,6 +1077,7 @@ fn app_picker_inner(
+     let mut quick_options_orientation = picker_settings.orientation;
+     let mut quick_options_analog_stick_tilt_controls = picker_settings.analog_stick_tilt_controls;
+     let mut quick_options_network = picker_settings.network;
++    let mut quick_options_show_lock_screen = picker_settings.show_lock_screen;
+     let mut quick_options_show_fps = picker_settings.show_fps;
+     let mut quick_options_trace_gl_errors = picker_settings.trace_gl_errors;
+     let mut quick_options_preserve_aspect_ratio = picker_settings.preserve_aspect_ratio;
+@@ -1133,7 +1145,7 @@ fn app_picker_inner(
+     chrome_views.extend(page_dots.iter().copied());
+ 
+     let main_run_loop: id = msg_class![env; NSRunLoop mainRunLoop];
+-    if show_lock_screen {
++    if show_lock_screen && quick_options_show_lock_screen {
+         run_lock_screen(
+             env,
+             main_run_loop,
+@@ -1579,6 +1591,8 @@ fn app_picker_inner(
+             quick_options_network = enabled;
+         } else if let Some(enabled) = std::mem::take(&mut host_obj.cheat_engine) {
+             quick_options_cheat_engine = enabled;
++        } else if let Some(enabled) = std::mem::take(&mut host_obj.show_lock_screen) {
++            quick_options_show_lock_screen = enabled;
+         } else if let Some(enabled) = std::mem::take(&mut host_obj.show_fps) {
+             quick_options_show_fps = enabled;
+         } else if let Some(trace_gl_errors) = std::mem::take(&mut host_obj.trace_gl_errors) {
+@@ -1637,6 +1651,7 @@ fn app_picker_inner(
+         picker_settings.gles_native = quick_options_gles_native;
+         picker_settings.force_composition =
+             quick_options_force_composition_override.unwrap_or(env.options.force_composition);
++        picker_settings.show_lock_screen = quick_options_show_lock_screen;
+         picker_settings.show_fps = quick_options_show_fps;
+         picker_settings.trace_gl_errors = quick_options_trace_gl_errors;
+         picker_settings.cheat_engine = quick_options_cheat_engine;
+@@ -1731,6 +1746,8 @@ fn app_picker_inner(
+         crate::gles::present::set_onscreen_fps_enabled(true);
+     } else {
+         option_args.push("--no-print-fps".to_string());
++        std::env::remove_var("TOUCHHLE_ONSCREEN_FPS");
++        crate::gles::present::set_onscreen_fps_enabled(false);
+     }
+ 
+     if let Some(enabled) = quick_options_force_composition_override {
+@@ -2578,7 +2595,7 @@ fn make_status_bar(
      let carrier = new_label(
          env,
          rect(27.0, 1.0, width * 0.35, height - 2.0),
@@ -1858,6 +1994,19 @@ index 52b6a64f0c561b7f2309fc84b9165eaecc4c0d4b..007cca811ee053a421aa6a2cc4c3a7b1
          12.0,
          true,
          white,
+@@ -3838,6 +3855,12 @@ fn setup_settings(
+             picker_settings.force_composition,
+                 true,
+             ),
++        SettingsRow::Toggle(
++            "Show Lock Screen",
++            "showLockScreen:",
++            picker_settings.show_lock_screen,
++            true,
++        ),
+         SettingsRow::Toggle("Show FPS", "showFPS:", picker_settings.show_fps, true),
+         SettingsRow::Toggle(
+             "Trace GL errors",
 diff --git a/src/environment/app_picker/archive_store.rs b/src/environment/app_picker/archive_store.rs
 index 94831a9a5bc9f1aee7233f9d58a897548b5b9e00..74cb6da5b70b922802ce78e32480f7ef87b99597 100644
 --- a/src/environment/app_picker/archive_store.rs
@@ -9744,7 +9893,7 @@ index 5c68a5965b5c3573b5d4191886bcf65c83978b85..64d5bb65a68ed221e8617ec902ad2e29
 +    }
  }
 diff --git a/src/options.rs b/src/options.rs
-index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a0ec80b70 100644
+index f19834ba9b628cb422b8d0a0319650beb3223a3e..b7ff1980ba92080fc5c51f8bd140c7c7d9c5958c 100644
 --- a/src/options.rs
 +++ b/src/options.rs
 @@ -102,10 +102,15 @@ pub struct Options {
@@ -9763,8 +9912,12 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
      /// iOS version reported to guest applications. `None` uses the latest compatibility version.
      pub ios_version: Option<(i32, i32, i32)>,
      /// On iOS, present an OpenGL ES 2.0 renderbuffer directly even when its
-@@ -147,6 +152,8 @@ pub struct Options {
+@@ -145,8 +150,12 @@ pub struct Options {
+     pub gdb_listen_addrs: Option<Vec<SocketAddr>>,
+     pub preferred_languages: Option<Vec<String>>,
      pub headless: bool,
++    /// Performance display: log and draw the FPS counter. Off by default;
++    /// enable explicitly with `--print-fps` when it is needed.
      pub print_fps: bool,
      pub fps_limit: Option<f64>,
 +    /// Opt-in promotion of 60-Hz CADisplayLink callbacks to the host cap.
@@ -9772,7 +9925,18 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
      pub force_composition: bool,
      /// See [PresentMode]. Can also be set with the `TOUCHHLE_PRESENT_MODE`
      /// environment variable (the option takes precedence).
-@@ -303,7 +310,9 @@ impl Default for Options {
+@@ -201,8 +210,8 @@ pub struct Options {
+     /// as-is. `None` keeps the automatic behaviour.
+     pub present_rotate: Option<u32>,
+     /// Use UIKit's actual autorotation transform when deciding whether to add
+-    /// EAGL's 180-degree presentation compensation. Off by default to retain
+-    /// the legacy iPad/non-portrait heuristic; opt in with `--rotation-fix`.
++    /// EAGL's 180-degree presentation compensation. Enabled by default for fast,
++    /// correctly oriented Android launches; use `--no-rotation-fix` for the legacy heuristic.
+     pub rotation_fix: bool,
+     /// Force EAGL `initWithAPI:` to create an OpenGL ES 1.1 (fixed-function)
+     /// context even when the app requested an OpenGL ES 2.0/3.x context.
+@@ -303,7 +312,9 @@ impl Default for Options {
              device_family: None,
              auto_device_family: false,
              host_screen_size: None,
@@ -9782,7 +9946,7 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
              ios_version: None,
              ios_es2_direct_present: false,
              scale_hack: NonZeroU32::new(1).unwrap(),
-@@ -327,6 +336,7 @@ impl Default for Options {
+@@ -327,6 +338,7 @@ impl Default for Options {
              headless: false,
              print_fps: false,
              fps_limit: Some(60.0),
@@ -9790,7 +9954,24 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
              force_composition: false,
              present_mode: std::env::var("TOUCHHLE_PRESENT_MODE")
                  .ok()
-@@ -372,7 +382,7 @@ impl Default for Options {
+@@ -345,14 +357,14 @@ impl Default for Options {
+             prefer_gles2_context: false,
+             mach_semaphore_spurious_wake_ms: None,
+             present_rotate: None,
+-            rotation_fix: false,
++            rotation_fix: true,
+             force_gles1_context: std::env::var("TOUCHHLE_FORCE_GLES1_CONTEXT")
+                 .map(|value| {
+                     let value = value.trim();
+                     value != "0" && !value.is_empty()
+                 })
+                 .unwrap_or(false),
+-            network_access: false,
++            network_access: true,
+             popup_errors: true,
+             dumping_options: Default::default(),
+             dumping_file: crate::paths::user_data_base_path().join("DUMP.txt"),
+@@ -372,7 +384,7 @@ impl Default for Options {
              // case). Default the fix-up to ON so games work out of the
              // box on Android — users can still disable it via
              // `--fix-texture-min-filter=false` in
@@ -9799,7 +9980,7 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
              // depends on mipmap minification (rare among iOS 2.x/3.x
              // titles). On desktop hosts (where the user is likely
              // running Mesa / Apple PowerVR / NVIDIA / AMD, all
-@@ -427,6 +437,9 @@ impl Options {
+@@ -427,6 +439,9 @@ impl Options {
              self.reverse_attrib_locations = true;
          } else if arg == "--no-reverse-attrib-locations" {
              self.reverse_attrib_locations = false;
@@ -9809,7 +9990,7 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
          } else if arg == "--landscape-left" {
              self.initial_orientation = DeviceOrientation::LandscapeLeft;
          } else if arg == "--landscape-right" {
-@@ -484,6 +497,7 @@ impl Options {
+@@ -484,6 +499,7 @@ impl Options {
                  return Err("--screen-size= dimensions must be non-zero".to_string());
              }
              self.host_screen_size = Some((w, h));
@@ -9817,7 +9998,7 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
          } else if let Some(value) = arg.strip_prefix("--scale-hack=") {
              self.scale_hack = value
                  .parse()
-@@ -610,23 +624,25 @@ impl Options {
+@@ -610,23 +626,25 @@ impl Options {
                      .ok_or_else(|| "Invalid value for --fps-limit=".to_string())?;
                  self.fps_limit = Some(limit);
              }
@@ -9848,7 +10029,7 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
          } else if arg == "--vsync" {
              self.vsync = VsyncMode::On;
          } else if arg == "--no-vsync" {
-@@ -641,11 +657,13 @@ impl Options {
+@@ -641,11 +659,13 @@ impl Options {
              // layer reads this via the env var, so set it here.
              std::env::set_var("TOUCHHLE_LANDSCAPE_UISCREEN_BOUNDS", "1");
          } else if let Some(value) = arg.strip_prefix("--present-rotate=") {
@@ -9866,7 +10047,7 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
              }
              self.present_rotate = Some(deg);
          } else if arg == "--rotation-fix" {
-@@ -794,6 +812,16 @@ fn parse_dump_options(options: &str) -> Result<DumpingOptions, String> {
+@@ -794,6 +814,16 @@ fn parse_dump_options(options: &str) -> Result<DumpingOptions, String> {
  mod option_parsing_tests {
      use super::*;
  
@@ -9883,6 +10064,34 @@ index f19834ba9b628cb422b8d0a0319650beb3223a3e..20b1e1e1b9c803c00b4d16056276713a
      #[test]
      fn force_composition_can_be_enabled_and_disabled() {
          let mut options = Options::default();
+@@ -835,14 +865,23 @@ mod option_parsing_tests {
+     }
+ 
+     #[test]
+-    fn rotation_fix_is_opt_in_and_can_be_disabled() {
++    fn android_defaults_keep_rotation_and_network_on_and_performance_display_off() {
+         let mut options = Options::default();
+-        assert!(!options.rotation_fix);
+-
+-        assert!(options.parse_argument("--rotation-fix").unwrap());
+         assert!(options.rotation_fix);
++        assert!(!options.print_fps);
++        assert!(options.network_access);
+ 
+         assert!(options.parse_argument("--no-rotation-fix").unwrap());
+         assert!(!options.rotation_fix);
++        assert!(options.parse_argument("--rotation-fix").unwrap());
++        assert!(options.rotation_fix);
++        assert!(options.parse_argument("--print-fps").unwrap());
++        assert!(options.print_fps);
++        assert!(options.parse_argument("--no-print-fps").unwrap());
++        assert!(!options.print_fps);
++        assert!(options.parse_argument("--no-network-access").unwrap());
++        assert!(!options.network_access);
++        assert!(options.parse_argument("--allow-network-access").unwrap());
++        assert!(options.network_access);
+     }
+ }
 diff --git a/src/paths.rs b/src/paths.rs
 index 5f265c86ab8091c3ac37d76ff9467baf804ee7ea..2b689d12f46a488c51f1d28f4c1c1d47fac3eb05 100644
 --- a/src/paths.rs

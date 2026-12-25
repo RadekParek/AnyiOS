@@ -277,6 +277,30 @@ class RuntimeContractTests(unittest.TestCase):
         self.assertIn("_anyiose_pollReachability", reachability)
         self.assertIn("timer invalidate", reachability)
 
+    def test_backend_and_launch_defaults_match_the_fast_policy(self):
+        options_path = ENGINE / "src/options.rs"
+        picker_path = ENGINE / "src/environment/app_picker.rs"
+        if not options_path.is_file() or not picker_path.is_file():
+            self.skipTest("pinned engine is not initialized in the host-only suite")
+        options = read(options_path)
+        picker = read(picker_path)
+        activity = read(ROOT / "app/src/main/java/org/podnative/AnyiOSEmuActivity.java")
+        standalone = read(TEMPLATE / "java/org/podnative/StandaloneOptions.java")
+        self.assertIn("rotation_fix: true", options)
+        self.assertIn("print_fps: false", options)
+        self.assertIn("network_access: true", options)
+        self.assertIn("show_lock_screen: false", picker)
+        self.assertIn(
+            "if show_lock_screen && quick_options_show_lock_screen", picker
+        )
+        self.assertIn("showLockScreen:", picker)
+        self.assertIn('arguments.add("--rotation-fix")', activity)
+        self.assertIn('arguments.add("--allow-network-access")', activity)
+        self.assertIn('arguments.add("--no-print-fps")', activity)
+        self.assertIn('"--rotation-fix", "--no-print-fps"', standalone)
+        self.assertNotIn("--overlay=off", standalone)
+        self.assertNotIn("--skip-launch-image", standalone)
+
     def test_real_magnetometer_and_guest_logging_are_wired(self):
         path = ENGINE / "src/frameworks/core_motion.rs"
         if not path.is_file():

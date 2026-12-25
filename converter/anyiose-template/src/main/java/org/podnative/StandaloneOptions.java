@@ -23,6 +23,7 @@ final class StandaloneOptions {
         ArrayList<String> args = new ArrayList<>();
         Collections.addAll(args, "--anyiose-data-dir=" + dataPath, sourcePath,
             offline ? "--no-network-access" : "--allow-network-access", "--device-family=auto",
+            "--rotation-fix", "--no-print-fps",
             "--fps-limit=" + String.format(Locale.ROOT, "%.3f", cap), "--boost-display-link",
             "--no-error-popup", "--anyiose-silent-fatal", "--no-gles-native", "--no-force-composition");
         // AnyiOSEMU normalizes these landscape sizes to portrait and keeps

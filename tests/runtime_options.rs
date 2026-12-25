@@ -72,6 +72,27 @@ fn classic_offline_and_orientation_arguments_apply_to_actual_options() {
 }
 
 #[test]
+fn anios_defaults_enable_rotation_and_network_but_not_performance_display() {
+    let mut o = options::Options::default();
+    assert!(o.rotation_fix);
+    assert!(!o.print_fps);
+    assert!(o.network_access);
+
+    assert!(o.parse_argument("--no-rotation-fix").unwrap());
+    assert!(!o.rotation_fix);
+    assert!(o.parse_argument("--rotation-fix").unwrap());
+    assert!(o.rotation_fix);
+    assert!(o.parse_argument("--print-fps").unwrap());
+    assert!(o.print_fps);
+    assert!(o.parse_argument("--no-print-fps").unwrap());
+    assert!(!o.print_fps);
+    assert!(o.parse_argument("--no-network-access").unwrap());
+    assert!(!o.network_access);
+    assert!(o.parse_argument("--allow-network-access").unwrap());
+    assert!(o.network_access);
+}
+
+#[test]
 fn tablet_profile_overrides_auto_geometry_and_uses_two_times_scale() {
     let mut o = options::Options::default();
     for arg in ["--device-family=auto", "--screen-size=1024x768", "--scale-hack=2"] {

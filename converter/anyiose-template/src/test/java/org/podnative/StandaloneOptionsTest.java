@@ -12,6 +12,11 @@ public class StandaloneOptionsTest {
         assertTrue(arguments.contains("--anyiose-data-dir=/private/data"));
         assertTrue(arguments.contains("/private/game.ipa"));
         assertTrue(arguments.contains("--allow-network-access"));
+        assertTrue(arguments.contains("--rotation-fix"));
+        assertTrue(arguments.contains("--no-print-fps"));
+        assertFalse(arguments.contains("--print-fps"));
+        assertFalse(arguments.contains("--overlay=off"));
+        assertFalse(arguments.contains("--skip-launch-image"));
         assertTrue(arguments.contains("--device-family=auto"));
         assertTrue(arguments.contains("--fps-limit=120.000"));
         assertTrue(arguments.contains("--boost-display-link"));
